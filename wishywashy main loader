@@ -1,0 +1,287 @@
+--!nonstrict
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+if genv.__wishyPicker then pcall(function() genv.__wishyPicker:destroy() end) end
+
+local BASE = "https://raw.githubusercontent.com/wishywashyhub-cpu/WISHYWASHYHUB-MAIN/refs/heads/main/"
+local ENTRIES = {
+	{ name = "Shinobi Origins", tag = "shinobi", file = "WISHYWASHYSHINOBIORIGINS-obfuscated.lua" },
+	{ name = "Ninja Time", tag = "ninja", file = "ninjatimehub-obfuscated.lua" },
+	{ name = "Akayuki", tag = "akayuki", file = "AKayukihub-obfuscated.lua" },
+}
+
+
+local PLACES = {
+	[134359460940511] = "shinobi",
+	[8075399143] = "ninja",
+	[137434708718714] = "akayuki",
+}
+
+local FALLBACK_TAG = "ninja"
+
+local WHITE = Color3.new(1, 1, 1)
+local BG = Color3.fromRGB(10, 16, 26)
+local PANEL = Color3.fromRGB(16, 26, 40)
+local PANEL2 = Color3.fromRGB(23, 37, 56)
+local STROKE = Color3.fromRGB(40, 74, 106)
+local TEXT = Color3.fromRGB(235, 246, 255)
+local SUB = Color3.fromRGB(130, 170, 200)
+local ACCENT = Color3.fromRGB(40, 210, 255)
+local OK = Color3.fromRGB(60, 220, 170)
+local ERR = Color3.fromRGB(245, 90, 105)
+
+local function new(class, props, parent)
+	local inst = Instance.new(class)
+	for k, v in pairs(props) do inst[k] = v end
+	inst.Parent = parent
+	return inst
+end
+local function corner(inst, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, inst) end
+local function tw(inst, props, dur) return TweenService:Create(inst, TweenInfo.new(dur or 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props) end
+
+local function parent()
+	local ok, hui = pcall(function() return gethui and gethui() end)
+	if ok and hui then return hui end
+	local okCore = pcall(function()
+		local probe = Instance.new("Folder")
+		probe.Parent = CoreGui
+		probe:Destroy()
+	end)
+	if okCore then return CoreGui end
+	local lp = Players.LocalPlayer
+	return lp and lp:WaitForChild("PlayerGui", 10)
+end
+
+local host = parent()
+if not host then warn("[picker] no gui parent") return end
+
+local gui = new("ScreenGui", {
+	Name = "WishyPicker", ResetOnSpawn = false, IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 2000,
+}, host)
+pcall(function() if syn and syn.protect_gui then syn.protect_gui(gui) end end)
+
+-- resolve suggestion: place id first, then game name, then fallback
+local placeId = game.PlaceId
+local lowerName = string.lower(tostring(game.Name))
+local suggestedTag, reason = PLACES[placeId], "place"
+if not suggestedTag then
+	for _, entry in ipairs(ENTRIES) do
+		if string.find(lowerName, entry.tag, 1, true) then
+			suggestedTag, reason = entry.tag, "name"
+			break
+		end
+	end
+end
+if not suggestedTag then
+	suggestedTag, reason = FALLBACK_TAG, "assumed"
+end
+
+local W, H = 320, 244
+local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+local scale = math.clamp(math.min(vp.X / (W + 60), vp.Y / (H + 60)), 0.72, 1)
+
+local root = new("Frame", {
+	Name = "Root", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(W, H), BackgroundColor3 = BG, BackgroundTransparency = 0.04, BorderSizePixel = 0,
+}, gui)
+corner(root, 12)
+new("UIScale", { Scale = scale }, root)
+local rootStroke = new("UIStroke", { Color = STROKE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, root)
+
+local header = new("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = PANEL, BackgroundTransparency = 0.25, BorderSizePixel = 0 }, root)
+corner(header, 12)
+new("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -12), BackgroundColor3 = PANEL, BorderSizePixel = 0 }, header)
+new("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, header)
+
+new("TextLabel", {
+	Text = "WISHYWASHY", Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -60, 0, 16),
+	BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = TEXT,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+new("TextLabel", {
+	Text = "pick your game", Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -60, 0, 14),
+	BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = SUB,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+
+local closeBtn = new("TextButton", {
+	Text = "x", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0),
+	Size = UDim2.fromOffset(26, 26), BackgroundColor3 = PANEL2, BorderSizePixel = 0,
+	Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = SUB, AutoButtonColor = false,
+}, header)
+corner(closeBtn, 8)
+closeBtn.MouseEnter:Connect(function() tw(closeBtn, { TextColor3 = TEXT }, 0.12):Play() end)
+closeBtn.MouseLeave:Connect(function() tw(closeBtn, { TextColor3 = SUB }, 0.12):Play() end)
+
+local body = new("Frame", { Position = UDim2.fromOffset(10, 54), Size = UDim2.new(1, -20, 0, 148), BackgroundTransparency = 1 }, root)
+new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+
+local footer = new("TextLabel", {
+	Text = "", Position = UDim2.fromOffset(14, H - 34), Size = UDim2.new(1, -28, 0, 20),
+	BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = SUB,
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, root)
+footer.Text = "place " .. tostring(placeId)
+
+local rows = {}
+local busy = false
+
+local function setStatus(msg, kind)
+	footer.Text = msg
+	footer.TextColor3 = kind == "ok" and OK or kind == "error" and ERR or SUB
+end
+
+local function fetch(url)
+	if typeof(setthreadidentity) == "function" then pcall(setthreadidentity, 8) end
+	if typeof(game.HttpGet) == "function" then
+		local ok, bodyRes = pcall(game.HttpGet, game, url)
+		if ok and type(bodyRes) == "string" and #bodyRes > 0 then return bodyRes end
+	end
+	if typeof(request) == "function" then
+		local ok, res = pcall(request, { Url = url, Method = "GET" })
+		if ok and type(res) == "table" and res.Body then return res.Body end
+	end
+	if typeof(http_request) == "function" then
+		local ok, bodyRes = pcall(http_request, { Url = url, Method = "GET" })
+		if ok and type(bodyRes) == "string" then return bodyRes end
+	end
+	return nil
+end
+
+local api = {}
+
+local function destroy()
+	if gui and gui.Parent then gui:Destroy() end
+	if genv.__wishyPicker == api then genv.__wishyPicker = nil end
+end
+api.destroy = destroy
+genv.__wishyPicker = api
+
+local function setBusy(state)
+	busy = state
+	for _, row in ipairs(rows) do
+		row.btn.AutoButtonColor = not state
+		tw(row.btn, { BackgroundTransparency = state and 0.5 or 0.15 }, 0.15):Play()
+	end
+end
+
+local function run(entry)
+	if busy then return end
+	setBusy(true)
+	setStatus("fetching " .. entry.name .. "...")
+	task.spawn(function()
+		local source = fetch(BASE .. entry.file .. "?t=" .. tostring(os.time()))
+		if not source then
+			setBusy(false)
+			setStatus("fetch failed - check executor http", "error")
+			return
+		end
+		local compile = loadstring or load
+		local chunk, err = compile(source)
+		if not chunk then
+			setBusy(false)
+			setStatus("compile failed for " .. entry.name, "error")
+			warn("[picker] " .. tostring(err))
+			return
+		end
+		setStatus("running " .. entry.name .. "...")
+		task.wait(0.12)
+		local ok, runErr = pcall(chunk)
+		if not ok then
+			setBusy(false)
+			setStatus("runtime error - see console", "error")
+			warn("[picker] " .. tostring(runErr))
+			return
+		end
+		setStatus(entry.name .. " loaded", "ok")
+		task.delay(0.4, destroy)
+	end)
+end
+
+local function badgeFor(entry)
+	if entry.tag ~= suggestedTag then
+		return entry.tag == "ninja" and "covers multiple places" or "click to load", false
+	end
+	if reason == "place" then return "detected in this place", true end
+	if reason == "name" then return "matched by game name", true end
+	return "assumed - unknown place", true
+end
+
+for index, entry in ipairs(ENTRIES) do
+	local badgeText, highlighted = badgeFor(entry)
+	local btn = new("TextButton", {
+		Name = entry.name, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = PANEL,
+		BackgroundTransparency = 0.15, BorderSizePixel = 0, AutoButtonColor = false,
+		Text = "", LayoutOrder = highlighted and 0 or index,
+	}, body)
+	corner(btn, 10)
+	local stroke = new("UIStroke", {
+		Color = highlighted and ACCENT or STROKE, Thickness = 1,
+		Transparency = highlighted and 0.3 or 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, btn)
+
+	new("TextLabel", {
+		Text = entry.name, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -50, 0, 16),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12,
+		TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left,
+	}, btn)
+	new("TextLabel", {
+		Text = badgeText, Position = UDim2.fromOffset(12, 23), Size = UDim2.new(1, -50, 0, 14),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10,
+		TextColor3 = highlighted and ACCENT or SUB, TextXAlignment = Enum.TextXAlignment.Left,
+	}, btn)
+	new("TextLabel", {
+		Text = ">", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = SUB,
+	}, btn)
+
+	btn.MouseEnter:Connect(function()
+		if busy then return end
+		tw(btn, { BackgroundTransparency = 0 }, 0.15):Play()
+		tw(stroke, { Color = ACCENT, Transparency = 0.2 }, 0.15):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		if busy then return end
+		tw(btn, { BackgroundTransparency = 0.15 }, 0.15):Play()
+		tw(stroke, { Color = highlighted and ACCENT or STROKE, Transparency = highlighted and 0.3 or 0.1 }, 0.15):Play()
+	end)
+	btn.Activated:Connect(function() run(entry) end)
+
+	table.insert(rows, { btn = btn, entry = entry })
+end
+
+closeBtn.Activated:Connect(destroy)
+
+local dragging, dragStart, posStart
+header.InputBegan:Connect(function(input)
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	dragging = true
+	dragStart = UserInputService:GetMouseLocation()
+	posStart = root.Position
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if not dragging then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	local delta = UserInputService:GetMouseLocation() - dragStart
+	local size = gui.AbsoluteSize
+	root.Position = UDim2.fromScale(
+		math.clamp(posStart.X.Scale + delta.X / size.X, 0.1, 0.9),
+		math.clamp(posStart.Y.Scale + delta.Y / size.Y, 0.06, 0.94)
+	)
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+root.Size = UDim2.fromOffset(W * 0.94, H * 0.94)
+tw(root, { Size = UDim2.fromOffset(W, H) }, 0.22):Play()
+rootStroke.Transparency = 1
+tw(rootStroke, { Transparency = 0.1 }, 0.25):Play()
